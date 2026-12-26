@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Director's viewfinder</title>
+<meta name="description" content="A phone viewfinder for film sets: cinema camera, lens and frame line previews.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#faf6ee">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Viewfinder">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+@font-face{font-family:Figtree;src:url(figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
+:root{color-scheme:light;--bg:#faf6ee;--card:#fffdf8;--line:#e2dacb;--ink:#2f352d;--dim:#686c60;--sage:#587157;--soft:#dfe7d9;--warn:#8a4b22}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 14px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button.go{background:var(--sage);border-color:var(--sage);color:#fff;font-weight:600}
+button.plain{border-color:transparent;background:none}
+button[aria-pressed=true]{background:var(--soft);border-color:var(--sage);font-weight:600}
+:focus-visible{outline:3px solid var(--sage);outline-offset:2px}
+[hidden]{display:none!important}
+small{font-size:13px;color:var(--dim)}
+#probe{position:fixed;inset:0;pointer-events:none;visibility:hidden}
+#app{height:var(--vh,100%);display:grid;grid-template:auto minmax(0,1fr) auto auto auto/minmax(0,1fr);grid-template-areas:"top" "stage" "info" "dial" "bar";gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#top{grid-area:top;display:flex;gap:8px}
+#top button{flex:1;text-align:left;line-height:1.2;padding:6px 12px}
+#top b,#top small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#top b{font-weight:600}
+#stage{grid-area:stage;position:relative;overflow:hidden;border-radius:16px;background:#efe8da;touch-action:pan-y}
+#stage.dark{background:#1d201c}
+#stage>video,#stage>img{position:absolute;max-width:none;pointer-events:none}
+#ov{position:absolute;inset:0;width:100%;height:100%}
+#ov text{font:600 13px Figtree,system-ui,sans-serif;fill:#fff;paint-order:stroke;stroke:#2f352d;stroke-width:3px}
+#ov .hit{cursor:pointer}
+#start{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+#start span{flex-basis:100%;text-align:center}#start span i{font-style:normal;display:inline-block;background:var(--card);border-radius:8px;padding:3px 10px;font-size:14px}
+#msg{position:absolute;top:10px;left:60px;right:60px;text-align:center;pointer-events:none}
+#msg span{display:inline-block;background:var(--card);color:var(--warn);font-size:14px;font-weight:500;padding:4px 12px;border-radius:10px;margin:0 2px 4px}
+#fsB,#fsX{position:absolute;top:8px;right:8px;width:44px;height:44px;padding:0;display:grid;place-items:center;z-index:1}
+#app:has(#cal:not([hidden])) #fsB,.full #fsB,#fsX,#fsD{display:none}
+.full #fsX{display:grid;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+.full #fsD{display:flex;align-items:center;gap:4px;position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--line);border-radius:14px;z-index:1}
+#fsD button{border:0;background:none;width:44px;padding:0;font-size:22px}#fsD b{font-weight:600;min-width:62px;text-align:center;white-space:nowrap}
+.edge{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none}
+.edge::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:var(--sage);box-shadow:0 0 0 1px #fff}
+.edge::after{content:"";position:absolute;left:8px;top:50%;width:28px;height:28px;border-radius:50%;background:var(--sage);border:3px solid #fff}
+#info{grid-area:info;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#info strong{font-size:26px;font-weight:600;line-height:1.1;white-space:nowrap}
+#info span{text-align:right;font-size:13px;color:var(--dim)}
+#dial{grid-area:dial;display:flex;gap:6px;overflow:auto;scrollbar-width:none;padding:3px}
+#dial::-webkit-scrollbar{display:none}
+#dial button{flex:none;min-width:54px;padding:6px 10px;font-variant-numeric:tabular-nums}
+#dial button[aria-pressed=true]{background:var(--sage);color:#fff}
+#dial input{width:100%;accent-color:var(--sage);height:44px}
+#bar{grid-area:bar;display:grid;grid-template-columns:1fr 1fr 70px 1fr 1fr;align-items:center;gap:6px;min-height:74px}
+#bar button{padding:4px;font-size:14px}#bar button:nth-child(3){grid-column:4}
+#shut{grid-area:bar;place-self:center;width:66px;height:66px;border-radius:50%;padding:0;border:4px solid var(--card);background:var(--sage);box-shadow:0 0 0 2px var(--sage)}
+#shut:active{transform:scale(.94)}
+#cal{grid-row:3/6;grid-column:1;display:grid;gap:8px;grid-template-columns:1fr 1fr;align-content:end}
+#cal p{grid-column:1/-1;margin:0;font-size:14px}
+@media(orientation:landscape) and (max-height:560px){
+#app{grid-template:auto auto minmax(44px,1fr) auto/76px minmax(0,1fr) 204px;grid-template-areas:"bar stage top" "bar stage info" "bar stage dial" "bar stage shut";gap:5px 8px;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+#top{flex-direction:column;gap:4px}#top button{flex:none;min-height:42px;padding:2px 12px}#top b{font-size:15px}
+#info{padding:0 4px;align-items:center}#info strong{font-size:20px}#info span{line-height:1.15}#info span b{display:none}
+#dial{flex-wrap:wrap;overflow:hidden auto;align-content:flex-start;gap:5px;padding:2px 3px}#dial button{min-width:44px;flex:1 0 44px;max-width:64px;padding:4px}
+#bar{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(44px,1fr);gap:5px;min-height:0;overflow:hidden auto;align-items:stretch}#bar button:nth-child(3){grid-column:1}
+#shut{grid-area:shut;width:52px;height:52px;margin:3px}
+#cal{grid-area:1/3/5/4;align-content:start;overflow:hidden auto;padding:3px}#cal label{margin:0}
+#app:has(#cal:not([hidden])) #top{display:none}#app:has(#cal:not([hidden])) #stage{grid-column:1/3}
+#start{bottom:6px}#toast{bottom:auto!important;top:8px!important}
+}
+@media(orientation:landscape) and (max-height:290px){#info span{display:none}#dial{flex-wrap:nowrap;overflow:auto hidden}#dial button{flex:none}}
+@media(min-width:900px) and (min-height:561px){#dial{justify-content:center;flex-wrap:wrap}#bar{max-width:620px;width:100%;margin:auto}}
+#app.full{display:block;padding:0}
+.full>#top,.full>#info,.full>#dial,.full>#bar{display:none}
+.full>#stage{position:fixed;inset:0 0 auto;height:var(--vh,100%);border-radius:0}
+.full>#shut{position:fixed;z-index:2;margin:0;right:max(14px,env(safe-area-inset-right));top:calc(var(--vh,100dvh)/2 - 30px);width:60px;height:60px}
+@media(orientation:portrait){.full>#shut{right:max(14px,env(safe-area-inset-right));top:calc(var(--vh,100dvh) - 76px - env(safe-area-inset-bottom))}.full #start{bottom:90px}}
+.clean #fsX,.clean #fsD,.clean>#shut,.clean #msg,.clean #start{display:none!important}
+dialog{border:0;padding:0;inset:auto 0;top:calc(var(--vh,100dvh)*.12);margin:0 auto;width:min(100%,640px);max-width:none;max-height:none;height:calc(var(--vh,100dvh)*.88);background:var(--bg);color:inherit;border-radius:20px 20px 0 0;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#2f352d66}
+dialog header{display:flex;justify-content:space-between;align-items:center;padding:10px 10px 6px 18px;border-bottom:1px solid var(--line)}
+h2{font-size:21px;margin:0;font-weight:600}h3{font-size:16px;margin:22px 0 8px;font-weight:600}
+#body{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;padding:4px max(18px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));-webkit-overflow-scrolling:touch}
+@media(orientation:landscape) and (max-height:560px){dialog{top:0;margin:0 0 0 auto;height:var(--vh,100dvh);width:min(100%,480px);border-radius:16px 0 0 16px}dialog header{padding:2px max(8px,env(safe-area-inset-right)) 2px 18px}h2{font-size:18px}h3{margin-top:14px}#body>img{max-height:50vh}}
+.opts{display:flex;flex-wrap:wrap;gap:8px}.opts button{text-align:left}
+.list button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px;text-align:left}.list small{text-align:right}
+label{display:block;font-size:14px;color:var(--dim);margin-top:10px}
+input:not([type=range],[type=checkbox],[type=file]),select,textarea{display:block;width:100%;min-height:44px;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:4px}
+label.ck{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;color:var(--ink);font-size:16px}input[type=checkbox]{width:22px;height:22px;accent-color:var(--sage)}
+input[type=range]{width:100%;accent-color:var(--sage)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
+.shots button{padding:0;overflow:hidden;text-align:left}.shots img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#efe8da}.shots div{padding:8px 10px 10px;overflow-wrap:anywhere;font-size:15px}
+#body>img{width:100%;max-height:42vh;object-fit:contain;border-radius:10px;margin-top:10px;background:#efe8da}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:8px 16px;display:flex;gap:12px;align-items:center;max-width:92%;z-index:9;border:0;margin:0;inset-block-start:auto}
+#toast button{background:none;color:#fff;border-color:#ffffff66}
+#toast:not(:popover-open){display:none}
+</style></head><body>
+<div id="probe"></div>
+<main id="app">
+<div id="top"><button id="camB"><b></b><small></small></button><button id="setB"><b></b><small></small></button></div>
+<div id="stage"><video id="vid" playsinline muted autoplay hidden></video><img id="pic" alt="">
+<svg id="ov" role="img" aria-label="Frame lines"></svg><div id="msg" aria-live="polite"></div>
+<button id="fsB" aria-label="Full screen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button>
+<button id="fsX" aria-label="Exit full screen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
+<div id="fsD"><button id="fsL" aria-label="Wider lens">&minus;</button><b id="fsF"></b><button id="fsR" aria-label="Longer lens">+</button></div>
+<div id="start"><span><i id="srcN">Sample scene, not your camera</i></span><button class="go" id="camGo">Start camera</button><button id="picGo">Use a photo</button></div></div>
+<div id="info"><strong></strong><span></span></div>
+<div id="dial" aria-label="Focal length"></div>
+<div id="bar"><button id="cmpB" aria-pressed="false">Compare</button><button id="frmB">Frame</button><button id="shotB">Shots</button><button id="optB">Setup</button></div>
+<button id="shut" aria-label="Save still"></button>
+<div id="cal" hidden></div>
+</main>
+<dialog id="dlg" aria-labelledby="dT"><header><h2 id="dT"></h2><button class="plain" id="dX">Done</button></header><div id="body"></div></dialog>
+<div id="toast" popover="manual" role="status"></div>
+<input type="file" id="file" accept="image/*" hidden><input type="file" id="bfile" accept=".json,application/json" hidden>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body></html>
